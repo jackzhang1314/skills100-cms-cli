@@ -6,14 +6,23 @@ skills100 网站的**内容管理 CLI**。用命令行更新线上内容（skill
 
 ## 安装
 
+**推荐：直接从 GitHub 全局安装（一条命令，无需 clone，装的是副本）**
+
 ```bash
-# 方式一：全局安装（发到 npm / 私有 registry 后）
+npm install -g github:jackzhang1314/skills100-cms-cli
+```
+
+其它方式：
+
+```bash
+# 发到 npm 后
 npm install -g @skills100/cms
 
-# 方式二：直接从本目录安装
-npm install -g .
+# 或 clone 后本地安装 —— ⚠️ `npm i -g .` 是软链接指向该目录，装完别删这个 clone，否则命令失效
+git clone https://github.com/jackzhang1314/skills100-cms-cli
+cd skills100-cms-cli && npm install -g .
 
-# 方式三：不装，直接跑（在本目录）
+# 或不安装，直接跑（在 clone 目录里）
 node bin/skills100.mjs --help
 ```
 
