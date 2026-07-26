@@ -35,10 +35,10 @@ const API_KEY = process.env.SKILLS100_API_KEY || ''
 
 const COLLECTIONS = {
   channel: 'verticals', channels: 'verticals', vertical: 'verticals', verticals: 'verticals',
-  media: 'media', post: 'posts', posts: 'posts', skill: 'skills', skills: 'skills',
-  user: 'users', users: 'users',
+  media: 'media', pack: 'packs', packs: 'packs', post: 'posts', posts: 'posts',
+  skill: 'skills', skills: 'skills', user: 'users', users: 'users',
 }
-const SLUGGED = new Set(['skills', 'verticals', 'posts'])
+const SLUGGED = new Set(['skills', 'verticals', 'posts', 'packs'])
 const GLOBALS = new Set(['header', 'footer', 'homepage', 'site-settings', 'blog-settings', 'directory-settings'])
 
 const authHeaders = (withBody) => {
