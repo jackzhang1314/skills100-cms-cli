@@ -42,6 +42,20 @@ skills100 <资源> <动作> [目标] [选项]
 | skill 详情页 | 对应 `skill` 字段 |
 | 博客详情正文 | `post` 的 `content`（用 `set-body`） |
 
+### 五个核心页面的字段清单（全部实测可读可写，`test/page-coverage.sh`）
+
+| 页面 | 命令 | 核心字段 |
+|---|---|---|
+| **① skill 详情页** | `skill <slug>` | `titleZh` 中文名 · `title` 英文原名 · `shortDescription` · `editorVerdict` 编辑结论 · `source.installationCommand` 安装命令 · `evidence.githubStars`/`usageCount` · `difficulty`/`testStatus`/`platforms`<br>正文：`testSummary`、`additionalContent` → 用 `set-body --field`<br>数组：`audience`/`notFor`/`pros`/`limitations`/`demoCases`/`faq` → `--json-body` |
+| **② 博客** | 详情 `post <slug>`<br>列表页头 `blog-settings` | `title` · `excerpt` · `category`(tutorial\|case-study\|review) · `publishedAt` · `coverImage`(media id)<br>正文 `content` → `set-body --md-file`<br>列表页：`blog-settings` 的 `title`/`description` |
+| **③ 技能场景组合包** | `pack <slug>` | `name` · `tagline` · `outcome` 跑完拿到什么 · `audience` 给谁用 · `installMinutes`/`runMinutes`/`verifiedAt`<br>数组：`prerequisites`、`steps` → `--json-body`（`steps[].skill` 写 skill **id**） |
+| **④ 排行榜列表页** | `directory-settings` | `title` · `description` · `leaderboardTitle` |
+| **⑤ 类别页/频道** | `channel <slug>` | `name` · `hero.heading`/`hero.lead`/`hero.leaderboardTitle` · `sections.packsTitle`/`packsHint`/`leaderboardHint`（留空用站点默认）<br>数组：`scenarios` → `--json-body` |
+| **菜单栏 / 页脚** | `header` / `footer` | `header.navItems`(数组，`--json-body`) · `header.cta`<br>`footer.copyright` · `footer.brandDescription` · `footer.columns`(数组) |
+
+改哪一层拿不准就先 `get --json` 看一眼真实结构，别照记忆拼字段名 ——
+Payload 对不认识的字段是**静默丢弃 + 返回 200**，CLI 会回读核对并以退出码 1 告诉你没写进去。
+
 ## 创建内容的坑（务必先读）
 1. **新建默认草稿,公开站看不到** → 建完 `skills100 skill publish <slug>` 才可见。
 2. **中文标题会生成烂 slug** → 创建时永远显式 `--set slug=<english>`。
