@@ -46,9 +46,9 @@ skills100 <资源> <动作> [目标] [选项]
 
 | 页面 | 命令 | 核心字段 |
 |---|---|---|
-| **① skill 详情页** | `skill <slug>` | `titleZh` 中文名 · `title` 英文原名 · `shortDescription` · `editorVerdict` 编辑结论 · `source.installationCommand` 安装命令 · `evidence.githubStars`/`usageCount` · `difficulty`/`testStatus`/`platforms`<br>正文：`testSummary`、`additionalContent` → 用 `set-body --field`<br>数组：`audience`/`notFor`/`pros`/`limitations`/`demoCases`/`faq` → `--json-body` |
+| **① skill 详情页** | `skill <slug>` | `titleZh` 中文名 · `title` 英文原名 · `shortDescription` · `editorVerdict` 编辑结论 · `source.installationCommand` 安装命令 · `evidence.githubStars`/`usageCount` · `difficulty`/`testStatus`/`platforms`<br>正文：`testSummary`、`additionalContent` → 用 `set-body --field`<br>数组：`audience`/`notFor`/`pros`/`limitations`/`demoCases`/`faq` → `--json-body`<br>演示视频：`demoVideo` → 见下方「演示视频」一节 |
 | **② 博客** | 详情 `post <slug>`<br>列表页头 `blog-settings` | `title` · `excerpt` · `category`(tutorial\|case-study\|review) · `publishedAt` · `coverImage`(media id)<br>正文 `content` → `set-body --md-file`<br>列表页：`blog-settings` 的 `title`/`description` |
-| **③ 技能场景组合包** | `pack <slug>` | `name` · `tagline` · `outcome` 跑完拿到什么 · `audience` 给谁用 · `installMinutes`/`runMinutes`/`verifiedAt`<br>数组：`prerequisites`、`steps` → `--json-body`（`steps[].skill` 写 skill **id**） |
+| **③ 技能场景组合包** | `pack <slug>` | `name` · `tagline` · `outcome` 跑完拿到什么 · `audience` 给谁用 · `installMinutes`/`runMinutes`/`verifiedAt`<br>数组：`prerequisites`、`steps` → `--json-body`（`steps[].skill` 写 skill **id**）<br>演示视频：`demoVideo` → 见下方「演示视频」一节 |
 | **④ 排行榜列表页** | `directory-settings` | `title` · `description` · `leaderboardTitle` |
 | **⑤ 类别页/频道** | `channel <slug>` | `name` · `hero.heading`/`hero.lead`/`hero.leaderboardTitle` · `sections.packsTitle`/`packsHint`/`leaderboardHint`（留空用站点默认）<br>数组：`scenarios` → `--json-body` |
 | **菜单栏 / 页脚** | `header` / `footer` | `header.navItems`(数组，`--json-body`) · `header.cta`<br>`footer.copyright` · `footer.brandDescription` · `footer.columns`(数组) |
@@ -158,6 +158,36 @@ skills100 guide-settings update --set sections.installTitle="三步装上"
 skills100 post create --json-body @post.json
 skills100 post set-body english-slug --md-file draft.md   # 正文正式写这里
 ```
+
+## 上传图片 / 视频（media upload）
+CLI 唯一能把本地文件传进媒体库的命令。图片和视频都走它，存储由服务端决定（线上落 R2）。
+```bash
+skills100 media upload ./demo.mp4 --alt "演示视频"     # 传完打印 media id 和 url
+skills100 media upload ./cover.png --alt "封面"
+```
+- 只收 jpg/jpeg/png/webp/avif/gif/svg + mp4/webm/mov；类型按**文件实际内容**校验，改扩展名骗不过。
+- 传完拿到 `id`，再用这个 id 去挂到某个字段（下面「演示视频」）。
+- 其余所有字段引用图片/视频，都是填**已有 media id**（`skills100 media list` 查），CLI 不会替你新建。
+
+## 演示视频（skill / pack 的 demoVideo）
+skill 和 pack 都有一个可选 `demoVideo` 组，显示在详情页固定位置（skill：Summary 与 SKILL.md 之间；
+pack：「跑完拿到什么」与「开工前先备齐」之间）。三个子字段全空则前台不显示。
+```bash
+# 方式一：自托管视频 —— 先上传拿 id，再挂上
+skills100 media upload ./demo.mp4 --alt "演示"        # → 记下 id，比如 42
+skills100 skill update <slug> --json-body '{"demoVideo":{"upload":42}}'
+
+# 方式二：贴外链（B站/YouTube，无需上传）
+skills100 pack update <slug> --json-body '{"demoVideo":{"embedUrl":"https://www.bilibili.com/video/BVxxxx"}}'
+
+# 换封面（可选）：poster 填一个图片 media id；留空用条目自己的封面
+skills100 skill update <slug> --json-body '{"demoVideo":{"upload":42,"poster":17}}'
+
+# 撤下视频：三个子字段都置空
+skills100 skill update <slug> --json-body '{"demoVideo":{"upload":null,"embedUrl":null,"poster":null}}'
+```
+- `upload` 和 `embedUrl` 同时有值时，**优先用 upload**（自托管）。
+- 外链只认 bilibili.com / b23.tv / youtube.com / youtu.be；其它链接前台退化成一个普通外链。
 
 ## 富文本用 markdown（推荐）
 博客正文 `post.content`、skill 的 `additionalContent`/`testSummary` 都能用 markdown 进出（服务端用官方转换器,前台渲染不变）。

@@ -64,6 +64,43 @@ const api = async (method, path, body) => {
   return data
 }
 
+// 按扩展名给上传文件标 MIME。Payload 的 Media 白名单按 mimetype 校验，标错会被拒。
+const MIME_BY_EXT = {
+  '.avif': 'image/avif', '.gif': 'image/gif', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg',
+  '.mov': 'video/quicktime', '.mp4': 'video/mp4', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.webm': 'video/webm', '.webp': 'image/webp',
+}
+
+/**
+ * 上传一个本地文件到 Media 集合（图片或视频）。
+ *
+ * 这是 CLI 唯一走 multipart 的地方 —— 其余接口都是 JSON。Payload 的 /api/media
+ * 收 multipart：file 字段是二进制，_payload 字段是那条 media 记录的 JSON（alt 等）。
+ * 千万别手动设 Content-Type，让 fetch 自己带 boundary，否则服务端解析不了。
+ *
+ * 存储走服务端配置：线上配了 R2 就落 R2，没配就落本地磁盘——CLI 这边无需关心。
+ */
+const uploadMedia = async (filePath, alt) => {
+  if (!existsSync(filePath)) throw new Error(`找不到文件：${filePath}`)
+  const buf = readFileSync(filePath)
+  const name = filePath.split('/').pop()
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.')).toLowerCase() : ''
+  const mime = MIME_BY_EXT[ext]
+  if (!mime) throw new Error(`不支持的文件类型：${ext || '(无扩展名)'}\n  只收 ${Object.keys(MIME_BY_EXT).join(' / ')}`)
+  const fd = new FormData()
+  fd.set('file', new Blob([buf], { type: mime }), name)
+  fd.set('_payload', JSON.stringify({ alt: alt ?? name }))
+  const res = await fetch(`${API_URL}/api/media`, { method: 'POST', headers: authHeaders(false), body: fd })
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = text }
+  if (!res.ok) {
+    const msg = data?.errors?.[0]?.message ?? data?.error ?? data?.message ?? text ?? res.statusText
+    throw new Error(`HTTP ${res.status} · ${msg}`)
+  }
+  return data?.doc ?? data
+}
+
 const encodeWhere = (where, params, prefix = 'where') => {
   for (const [k, v] of Object.entries(where)) {
     const key = `${prefix}[${k}]`
@@ -225,17 +262,21 @@ const HELP = `skills100 内容管理 CLI
 资源: skill | pack | channel | post | media | user | header | footer | homepage | site-settings | blog-settings | directory-settings | guide-settings
 动作(集合): list | get <slug|id> | create | update <slug|id> | delete <slug|id>
 动作(global): get | update
+媒体上传: media upload <文件路径> [--alt "描述"]   # 图片/视频，传进媒体库拿 id
 skill 专用: publish | unpublish | add-channel | remove-channel
 富文本(markdown): get-body <slug> [--field <名>] | set-body <slug> [--field <名>] --md "<md>" | --md-file <路径>
 其它: whoami | setup-agent | --help
 
-选项: --json | --set key=value | --json-body '<json>'|@文件 | --where '<json>' | --limit N | --sort f | --field <名> | --md <md> | --md-file <路径> | --channel <slug> | --scenario <v> | --status <s> | --primary
+选项: --json | --set key=value | --json-body '<json>'|@文件 | --where '<json>' | --limit N | --sort f | --field <名> | --md <md> | --md-file <路径> | --alt <描述> | --channel <slug> | --scenario <v> | --status <s> | --primary
 
 示例:
   skills100 setup-agent                                  # 把 skill 装进各 AI 工具
   skills100 whoami
   skills100 skill list --status published --limit 5
   skills100 skill update <slug> --set title="新标题"
+  skills100 media upload ./demo.mp4 --alt "演示视频"      # 传视频，拿到 id 后挂到 demoVideo
+  skills100 skill update <slug> --json-body '{"demoVideo":{"upload":22}}'   # 用 id 挂上
+  skills100 skill update <slug> --json-body '{"demoVideo":{"embedUrl":"https://www.bilibili.com/video/BVxxxx"}}'  # 或贴链接
   skills100 post set-body <slug> --md-file draft.md
   skills100 skill set-body <slug> --field additionalContent --md "## 用法…"
 
@@ -245,7 +286,7 @@ const main = async () => {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
-      channel: { type: 'string' }, depth: { type: 'string' }, field: { type: 'string' },
+      alt: { type: 'string' }, channel: { type: 'string' }, depth: { type: 'string' }, field: { type: 'string' },
       help: { short: 'h', type: 'boolean' }, json: { type: 'boolean' }, 'json-body': { type: 'string' },
       limit: { type: 'string' }, md: { type: 'string' }, 'md-file': { type: 'string' },
       page: { type: 'string' }, primary: { type: 'boolean' }, scenario: { type: 'string' },
@@ -304,6 +345,15 @@ const main = async () => {
       out(await api('GET', `/api/${coll}?${params}`), asJson); break
     }
     case 'get': { if (!target) throw new Error('需要 <slug|id>'); out(await api('GET', `/api/${coll}/${await resolveId(coll, target)}?depth=${values.depth ?? 1}`), asJson); break }
+    case 'upload': {
+      // 唯一能把本地文件（图片/视频）传进媒体库的命令。用法：media upload <路径> [--alt "描述"]
+      if (coll !== 'media') throw new Error('upload 只用于 media：skills100 media upload <文件路径> [--alt "描述"]')
+      if (!target) throw new Error('需要文件路径：skills100 media upload ./demo.mp4 --alt "演示视频"')
+      const doc = await uploadMedia(target, values.alt)
+      out(doc, asJson)
+      if (!asJson) console.log(`\n媒体 id = ${doc?.id}　url = ${doc?.url}\n把它挂到 skill/pack 的演示视频：\n  skills100 skill update <slug> --json-body '{"demoVideo":{"upload":${doc?.id}}}'`)
+      break
+    }
     case 'create': out(await api('POST', `/api/${coll}`, buildData(values.set, values['json-body'])), asJson); break
     case 'update': {
       if (!target) throw new Error('需要 <slug|id>')

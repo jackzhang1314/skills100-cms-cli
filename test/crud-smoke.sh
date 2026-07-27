@@ -102,6 +102,20 @@ run "publish"     ok $CLI skill publish docx
 run "add-channel" ok $CLI skill add-channel docx --channel foreign-trade --scenario data-analysis
 run "get-body"    ok $CLI skill get-body docx --field testSummary
 
+echo "── 媒体上传（图片 + 视频，传完即删）──"
+# 造一张 1x1 png
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$TMP/up.png"
+run "upload 图片" ok $CLI media upload "$TMP/up.png" --alt "smoke 测试图"
+IMGID=$($CLI media list --limit 5 --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const m=JSON.parse(s).docs.find(x=>x.filename&&x.filename.startsWith('up'));process.stdout.write(m?String(m.id):'')})")
+run "上传的图能删" ok bash -c "[ -n '$IMGID' ] && $CLI media delete $IMGID"
+run "非法类型被拒" fail bash -c "echo hi > '$TMP/x.txt'; $CLI media upload '$TMP/x.txt'"
+
+echo "── demoVideo：贴链接 → 撤下（skill 与 pack 各一次）──"
+run "skill 挂外链" ok $CLI skill update docx --json-body '{"demoVideo":{"embedUrl":"https://www.bilibili.com/video/BV1GJ411x7h7"}}'
+run "skill 撤视频" ok $CLI skill update docx --json-body '{"demoVideo":{"upload":null,"embedUrl":null,"poster":null}}'
+run "pack 挂外链"  ok $CLI pack update lead-gen-pipeline --json-body '{"demoVideo":{"embedUrl":"https://youtu.be/dQw4w9WgXcQ"}}'
+run "pack 撤视频"  ok $CLI pack update lead-gen-pipeline --json-body '{"demoVideo":{"upload":null,"embedUrl":null,"poster":null}}'
+
 echo
 if [ $FAIL -eq 0 ]; then
   echo "全部通过（$PASS 项）"
