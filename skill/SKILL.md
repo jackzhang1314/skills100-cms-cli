@@ -22,7 +22,7 @@ description: >-
 ```
 skills100 <资源> <动作> [目标] [选项]
 ```
-- 资源：`skill` | `channel` | `post` | `media` | `user` | `header`/`footer`/`site-settings`/`blog-settings`/`directory-settings`
+- 资源：`skill` | `pack` | `channel` | `post` | `media` | `user` | `header`/`footer`/`site-settings`/`blog-settings`/`directory-settings`/`guide-settings`
 - 集合动作：`list` | `get <slug|id>` | `create` | `update <slug|id>` | `delete <slug|id>`；global：`get`/`update`
 - skill 专用：`publish` | `unpublish` | `add-channel` | `remove-channel`
 - 富文本：`get-body <slug> [--field 名]` | `set-body <slug> [--field 名] --md "<md>"|--md-file <路径>`
@@ -37,6 +37,8 @@ skills100 <资源> <动作> [目标] [选项]
 | 其他频道页 hero | 对应 `channel` 的 `hero` |
 | `/blog` 页 hero | `blog-settings` |
 | `/skills` 目录页 hero | `directory-settings` |
+| `/guide` 科普页文案 | `guide-settings`（`hero.*` / `sections.*` / `cta.*`） |
+| `/packs/<slug>` 套装页 | 对应 `pack` 的字段（`steps` 用 `--json-body`，见下方数组的坑） |
 | skill 详情页 | 对应 `skill` 字段 |
 | 博客详情正文 | `post` 的 `content`（用 `set-body`） |
 

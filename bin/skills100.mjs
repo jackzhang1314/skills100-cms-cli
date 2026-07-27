@@ -39,7 +39,7 @@ const COLLECTIONS = {
   skill: 'skills', skills: 'skills', user: 'users', users: 'users',
 }
 const SLUGGED = new Set(['skills', 'verticals', 'posts', 'packs'])
-const GLOBALS = new Set(['header', 'footer', 'homepage', 'site-settings', 'blog-settings', 'directory-settings'])
+const GLOBALS = new Set(['header', 'footer', 'homepage', 'site-settings', 'blog-settings', 'directory-settings', 'guide-settings'])
 
 const authHeaders = (withBody) => {
   const h = {}
@@ -222,7 +222,7 @@ const HELP = `skills100 内容管理 CLI
 
 用法: skills100 <资源> <动作> [目标] [选项]
 
-资源: skill | pack | channel | post | media | user | header | footer | homepage | site-settings | blog-settings | directory-settings
+资源: skill | pack | channel | post | media | user | header | footer | homepage | site-settings | blog-settings | directory-settings | guide-settings
 动作(集合): list | get <slug|id> | create | update <slug|id> | delete <slug|id>
 动作(global): get | update
 skill 专用: publish | unpublish | add-channel | remove-channel
