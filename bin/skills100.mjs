@@ -82,13 +82,43 @@ const coerce = (v) => {
   return v
 }
 
+/**
+ * 把 "a.b.c" 这样的路径写成嵌套对象。
+ *
+ * 之前是 data["a.b.c"] = v 直接当字面 key 发出去，Payload 不认识这个字段就静默丢弃，
+ * 还照样返回 200 —— CLI 于是报「更新成功」，但值根本没写进去。
+ * 分组字段（sections.packsTitle、source.creator、meta.title、evidence.usageCount…）全中招。
+ */
+const setDeep = (target, path, value) => {
+  const keys = path.split('.')
+  // 数组下标（navItems.0.label 这种）一律拒绝：
+  // 这里只会生成 { navItems: { 0: {...} } } —— 一个对象，不是数组。
+  // Payload 收到非数组会把整个数组字段**清空**（实测把站点导航清成了 []）。
+  // 数组必须整体替换，走 --json-body。
+  if (keys.some((k) => /^\d+$/.test(k))) {
+    throw new Error(
+      `--set 不支持数组下标：${path}\n` +
+      `  数组字段（navItems / steps / channels / scenarios …）必须整体替换，否则会把整个数组清空。\n` +
+      `  改用：--json-body '{"${keys[0]}":[ … 完整数组 … ]}'\n` +
+      `  先用 \`get --json\` 取出当前值，改完再整体写回。`,
+    )
+  }
+  let node = target
+  for (let i = 0; i < keys.length - 1; i += 1) {
+    const key = keys[i]
+    if (typeof node[key] !== 'object' || node[key] === null) node[key] = {}
+    node = node[key]
+  }
+  node[keys[keys.length - 1]] = value
+}
+
 const buildData = (sets, jsonStr) => {
   const raw = jsonStr?.startsWith('@') ? readFileSync(jsonStr.slice(1), 'utf8') : jsonStr
   const data = raw ? JSON.parse(raw) : {}
   for (const s of sets ?? []) {
     const i = s.indexOf('=')
     if (i < 0) throw new Error(`--set 需 key=value：${s}`)
-    data[s.slice(0, i)] = coerce(s.slice(i + 1))
+    setDeep(data, s.slice(0, i), coerce(s.slice(i + 1)))
   }
   return data
 }
@@ -102,6 +132,44 @@ const resolveId = async (coll, idOrSlug) => {
   const r = await api('GET', `/api/${coll}?${params}`)
   if (!r?.docs?.length) throw new Error(`${coll} 中找不到 slug="${idOrSlug}"`)
   return r.docs[0].id
+}
+
+/** 取嵌套路径的值，用于写后核验。 */
+const getDeep = (obj, path) =>
+  path.split('.').reduce((node, key) => (node == null ? undefined : node[key]), obj)
+
+/**
+ * 写完立刻回读，逐个字段核对是否真的落库。
+ *
+ * Payload 对不认识的字段是静默丢弃 + 照样返回 200 的，
+ * 所以「请求成功」根本不等于「值写进去了」——不核验就会一直以为改好了。
+ * 只核验标量：数组/对象整体替换的语义比较复杂，留给 --json-body 自己负责。
+ */
+const verifyWrite = async (readPath, data, label) => {
+  const flat = []
+  const walk = (obj, prefix) => {
+    for (const [k, v] of Object.entries(obj)) {
+      const path = prefix ? `${prefix}.${k}` : k
+      if (v !== null && typeof v === 'object' && !Array.isArray(v)) walk(v, path)
+      else if (!Array.isArray(v)) flat.push([path, v])
+    }
+  }
+  walk(data, '')
+  if (!flat.length) return
+  let after
+  try { after = await api('GET', readPath) } catch { return }
+  const doc = after?.doc ?? after
+  const bad = flat.filter(([path, want]) => {
+    const got = getDeep(doc, path)
+    return got !== want && String(got ?? '') !== String(want ?? '')
+  })
+  if (bad.length) {
+    console.error(`\n⚠️  ${label}：以下字段未写入（服务端可能不认识该字段名）：`)
+    for (const [path, want] of bad) {
+      console.error(`     ${path}  期望=${JSON.stringify(want)}  实际=${JSON.stringify(getDeep(doc, path))}`)
+    }
+    process.exitCode = 1
+  }
 }
 
 const out = (data, asJson) => {
@@ -154,7 +222,7 @@ const HELP = `skills100 内容管理 CLI
 
 用法: skills100 <资源> <动作> [目标] [选项]
 
-资源: skill | channel | post | media | user | header | footer | homepage | site-settings | blog-settings | directory-settings
+资源: skill | pack | channel | post | media | user | header | footer | homepage | site-settings | blog-settings | directory-settings
 动作(集合): list | get <slug|id> | create | update <slug|id> | delete <slug|id>
 动作(global): get | update
 skill 专用: publish | unpublish | add-channel | remove-channel
@@ -193,7 +261,11 @@ const main = async () => {
   if (resource === 'whoami') { out((await api('GET', '/api/users/me'))?.user, asJson); return }
 
   if (GLOBALS.has(resource)) {
-    if (action === 'update') out(await api('POST', `/api/globals/${resource}`, buildData(values.set, values['json-body'])), asJson)
+    if (action === 'update') {
+      const data = buildData(values.set, values['json-body'])
+      out(await api('POST', `/api/globals/${resource}`, data), asJson)
+      await verifyWrite(`/api/globals/${resource}?depth=0`, data, `global ${resource}`)
+    }
     else out(await api('GET', `/api/globals/${resource}?depth=${values.depth ?? 1}`), asJson)
     return
   }
@@ -233,7 +305,14 @@ const main = async () => {
     }
     case 'get': { if (!target) throw new Error('需要 <slug|id>'); out(await api('GET', `/api/${coll}/${await resolveId(coll, target)}?depth=${values.depth ?? 1}`), asJson); break }
     case 'create': out(await api('POST', `/api/${coll}`, buildData(values.set, values['json-body'])), asJson); break
-    case 'update': { if (!target) throw new Error('需要 <slug|id>'); out(await api('PATCH', `/api/${coll}/${await resolveId(coll, target)}`, buildData(values.set, values['json-body'])), asJson); break }
+    case 'update': {
+      if (!target) throw new Error('需要 <slug|id>')
+      const id = await resolveId(coll, target)
+      const data = buildData(values.set, values['json-body'])
+      out(await api('PATCH', `/api/${coll}/${id}`, data), asJson)
+      await verifyWrite(`/api/${coll}/${id}?depth=0`, data, `${coll}/${target}`)
+      break
+    }
     case 'delete': { if (!target) throw new Error('需要 <slug|id>'); out(await api('DELETE', `/api/${coll}/${await resolveId(coll, target)}`), asJson); break }
     case 'get-body': await richtext(false); break
     case 'set-body': await richtext(true); break

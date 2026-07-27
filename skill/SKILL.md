@@ -53,7 +53,9 @@ skills100 <资源> <动作> [目标] [选项]
 ### skill 创建最小模板（存成 skill.json，`--json-body @skill.json`）
 ```jsonc
 {
-  "title": "标题", "slug": "english-slug", "shortDescription": "≤220字",
+  "title": "英文原名（保留来源仓库里的原名，用于核验）",
+  "titleZh": "中文名（前台以它为主，英文原名作副标）",
+  "slug": "english-slug", "shortDescription": "≤220字",
   "icon": 20, "platforms": ["claude-code"], "difficulty": "beginner",
   "officialURL": "https://…", "sourceURL": "https://…", "installURL": "https://…",
   "primaryScenario": "data-analysis", "scenarios": ["data-analysis"],
@@ -61,7 +63,6 @@ skills100 <资源> <动作> [目标] [选项]
   "primaryVertical": 2, "editorVerdict": "点评",
   "problems": [{ "title": "问题", "description": "描述" }],
   "audience": [{ "text": "人群" }], "limitations": [{ "text": "局限" }],
-  "usageSteps": [{ "title": "步骤", "description": "说明" }],
   "source": { "creator": "作者", "repository": "https://…", "skillPath": "skills/x", "sourceType": "community-repository", "installationCommand": "npx skills add …" },
   "evidence": { "selectionReason": "理由", "verifiedAt": "2026-01-01T00:00:00.000Z", "evidenceURLs": [{ "label": "来源", "url": "https://…" }] },
   "primaryCTA": { "label": "查看来源", "url": "https://…", "newTab": true },
@@ -69,8 +70,32 @@ skills100 <资源> <动作> [目标] [选项]
 }
 ```
 
+## 套装（pack）——「一件事配一组技能」的流水线
+```bash
+skills100 pack list
+skills100 pack get lead-gen-pipeline --json
+skills100 pack update lead-gen-pipeline --set tagline="从找到人到收到回复，装齐就能开工。"
+```
+每个 `steps[]` 有六个字段：
+- `title` 这一步要办的事（人话，别写 skill 名）
+- `skill` 关联的技能 id
+- `note` 这一步的提醒（**可空**；空着就不显示，不要拿技能简介来凑）
+- `activationPrompt` 用户照抄给 AI 的第一句话；要用户自己填的地方写成 **【中文方括号】**
+- `checkpoint` AI 会在这里停下来问什么（用 AI 口吻写：「我会…你来…」）
+- `output` 这一步跑完手上多了什么 —— 前台渲染成两张卡之间的「↓ 交给下一步：…」
+
+`output` 留空则不画连接行。**步骤本来就并列的套装**（如按平台分支的广告投放）就该留空，
+不要为了好看硬编一个产出物。
+
+## 频道（channel）的区块文案
+```bash
+skills100 channel update cross-border --set sections.packsTitle="爆款上架流水线"
+```
+`sections` 下三个字段（`packsTitle` / `packsHint` / `leaderboardHint`）留空则用站点默认值，
+不同频道可以有各自的叫法。
+
 ## 富文本用 markdown（推荐）
-博客正文 `post.content`、skill 的 `additionalContent`/`usageIntro`/`testSummary` 都能用 markdown 进出（服务端用官方转换器,前台渲染不变）。
+博客正文 `post.content`、skill 的 `additionalContent`/`testSummary` 都能用 markdown 进出（服务端用官方转换器,前台渲染不变）。
 ```bash
 skills100 post get-body my-post > draft.md
 skills100 post set-body my-post --md-file draft.md
@@ -81,3 +106,15 @@ skills100 skill set-body my-skill --field additionalContent --md "## 补充…"
 
 ## 排错
 - `401` → key 没配/失效。`403` → 权限不够或字段不在白名单。`找不到 slug` → 先 `list` 确认拼写。
+- **写完提示 ⚠️「以下字段未写入」** → 字段名写错了。Payload 对不认识的字段是静默丢弃 + 返回 200，
+  CLI 会自动回读核对并以退出码 1 结束，别只看「Updated successfully」就当改好了。
+- **`--sort` 报 "argument is ambiguous"** → 倒序值以 `-` 开头，必须写成 `--sort=-createdAt`（带等号）。
+- 分组字段用点号路径：`--set source.creator="x"`、`--set meta.title="x"`、`--set sections.packsTitle="x"`。
+- **数组字段不能用 `--set`**（`navItems` / `steps` / `channels` / `scenarios` / `audience` …）。
+  `--set navItems.0.label=X` 会被拒绝——它生成的是对象不是数组，Payload 收到后会把**整个数组清空**。
+  正确做法是整体替换：
+  ```bash
+  skills100 header get --json > nav.json   # 先取出当前值
+  # 改完 nav.json 里的 navItems
+  skills100 header update --json-body '{"navItems":[{"label":"Skills","url":"/skills"}, …]}'
+  ```
