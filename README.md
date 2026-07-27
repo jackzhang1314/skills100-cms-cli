@@ -62,6 +62,21 @@ skills100 --help                                         # 全部命令
 
 skill 内容必须**真实、来源可核验、人工收录**，禁止 AI 批量编造。本 CLI 只把编辑动作自动化。
 
+## 冒烟测试
+
+改完 CLI 或站点 schema 之后跑一遍，覆盖全部资源的增删改查：
+
+```bash
+SKILLS100_API_URL=http://localhost:3005 bash test/crud-smoke.sh
+```
+
+只打本地 —— 指向非 localhost 会直接拒绝执行（脚本会建删文档，打生产会触发 revalidate
+并留下版本历史）。写操作一律「先读原值再写回同一个值」，不改动任何内容；
+唯一真正新建的两个 `cli-smoke-*` 文档跑完立即删掉。
+
+覆盖：6 个集合 + 7 个 global 的读、单条读、不存在应报错、标量与嵌套组的写入回读核对、
+数组下标必须被拦截、pack 与 post 的完整生命周期（含 markdown 富文本往返）、skill 专用动作。
+
 ## 发布到 npm（维护者）
 
 ```bash

@@ -78,6 +78,27 @@ skills100 pack list
 skills100 pack get lead-gen-pipeline --json
 skills100 pack update lead-gen-pipeline --set tagline="从找到人到收到回复，装齐就能开工。"
 ```
+
+顶层字段：`name` `slug` `vertical` `order` `tagline` `audience` `installMinutes`
+`runMinutes` `verifiedAt` `prerequisites[]` `outcome` `steps[]` `meta`
+（`eyebrow` 已弃用，前台不再渲染）。
+
+- `outcome` 跑完手上会有什么 —— 页头那块白卡，写**成品**不写过程
+- `prerequisites[]` 开工前要备齐的（`{ "text": "…" }`），渲染成「你得先有什么」
+- `installMinutes` 装完这几个要多久 / `runMinutes` 全程要多久 / `verifiedAt` 来源核验日期
+
+### pack 创建最小模板（`--json-body @pack.json`）
+必填：`name` `slug` `vertical` `tagline` `prerequisites`（至少一条）`steps`（每步必填 `title` + `skill`）。
+```jsonc
+{
+  "name": "从零搭一条外贸获客流水线",
+  "slug": "lead-gen-pipeline",          // 只能小写英文/数字/短横线，中文名不会自动生成
+  "vertical": 1,                        // 频道 id，用 `skills100 channel list` 查
+  "tagline": "从找到人到收到回复，装齐就能开工。",
+  "prerequisites": [{ "text": "一份说得清卖点的产品资料" }],
+  "steps": [{ "title": "把目标客户找出来", "skill": 183 }]  // skill id 用 `skills100 skill list` 查
+}
+```
 每个 `steps[]` 有六个字段：
 - `title` 这一步要办的事（人话，别写 skill 名）
 - `skill` 关联的技能 id
@@ -95,6 +116,34 @@ skills100 channel update cross-border --set sections.packsTitle="爆款上架流
 ```
 `sections` 下三个字段（`packsTitle` / `packsHint` / `leaderboardHint`）留空则用站点默认值，
 不同频道可以有各自的叫法。
+
+## /guide 科普页文案（guide-settings）
+```bash
+skills100 guide-settings get --json
+skills100 guide-settings update --set sections.installTitle="三步装上"
+```
+只有叙事骨架在 CMS 里：`hero.heading` / `hero.headingEm`（主标题被强调的后半句）/ `hero.lead`、
+`sections.{compare|anatomy|loading|versus|install|create}{Title|Hint}`、
+`cta.{title|body|primaryLabel|secondaryLabel}`、`meta.*`。
+页面里的对话演示、文件树、书架三层、对比表格是**模板结构**，不在 CMS，要改得改代码。
+
+### post 创建最小模板（`--json-body @post.json`）
+必填：`title` `excerpt` `content` `coverImage` `category`。
+`content` 是 Lexical 结构，**建议先建个占位再用 `set-body` 写 markdown**，别手拼节点。
+```jsonc
+{
+  "title": "标题", "slug": "english-slug", "excerpt": "摘要",
+  "category": "tutorial",               // tutorial | case-study | review
+  "coverImage": 20,                     // 已有 media id，`skills100 media list` 查
+  "content": { "root": { "type": "root", "format": "", "indent": 0, "version": 1, "direction": "ltr",
+    "children": [{ "type": "paragraph", "format": "", "indent": 0, "version": 1, "direction": "ltr",
+      "children": [{ "type": "text", "detail": 0, "format": 0, "mode": "normal", "style": "", "text": "占位", "version": 1 }] }] } }
+}
+```
+```bash
+skills100 post create --json-body @post.json
+skills100 post set-body english-slug --md-file draft.md   # 正文正式写这里
+```
 
 ## 富文本用 markdown（推荐）
 博客正文 `post.content`、skill 的 `additionalContent`/`testSummary` 都能用 markdown 进出（服务端用官方转换器,前台渲染不变）。
