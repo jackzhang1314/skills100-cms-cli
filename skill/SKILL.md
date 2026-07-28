@@ -171,23 +171,26 @@ skills100 media upload ./cover.png --alt "封面"
 
 ## 演示视频（skill / pack 的 demoVideo）
 skill 和 pack 都有一个可选 `demoVideo` 组，显示在详情页固定位置（skill：Summary 与 SKILL.md 之间；
-pack：「跑完拿到什么」与「开工前先备齐」之间）。三个子字段全空则前台不显示。
+pack：「跑完拿到什么」与「开工前先备齐」之间）。`upload`/`embedUrl` 都空则前台不显示。
+子字段：`upload`（自托管视频 id）、`embedUrl`（外链）、`title`（自托管视频的封面标题）、`poster`（封面图 id）。
 ```bash
-# 方式一：自托管视频 —— 先上传拿 id，再挂上
+# 方式一：自托管视频 —— 先上传拿 id，再挂上。建议同时给 title，没设 poster 时会用它生成封面卡（避免黑屏）
 skills100 media upload ./demo.mp4 --alt "演示"        # → 记下 id，比如 42
-skills100 skill update <slug> --json-body '{"demoVideo":{"upload":42}}'
+skills100 skill update <slug> --json-body '{"demoVideo":{"upload":42,"title":"3分钟看懂客户背调流程"}}'
 
-# 方式二：贴外链（B站/YouTube，无需上传）
+# 方式二：贴外链（B站/YouTube，无需上传）——平台自带缩略图，不用管 title/poster
 skills100 pack update <slug> --json-body '{"demoVideo":{"embedUrl":"https://www.bilibili.com/video/BVxxxx"}}'
 
-# 换封面（可选）：poster 填一个图片 media id；留空用条目自己的封面
+# 换封面（可选）：poster 填一个图片 media id；优先级 poster > title 封面卡 > 条目自己的封面
 skills100 skill update <slug> --json-body '{"demoVideo":{"upload":42,"poster":17}}'
 
-# 撤下视频：三个子字段都置空
-skills100 skill update <slug> --json-body '{"demoVideo":{"upload":null,"embedUrl":null,"poster":null}}'
+# 撤下视频：子字段都置空
+skills100 skill update <slug> --json-body '{"demoVideo":{"upload":null,"embedUrl":null,"title":null,"poster":null}}'
 ```
 - `upload` 和 `embedUrl` 同时有值时，**优先用 upload**（自托管）。
 - 外链只认 bilibili.com / b23.tv / youtube.com / youtu.be；其它链接前台退化成一个普通外链。
+- **自托管视频封面**：优先 `poster`（图片）→ 否则用 `title`（没填则用条目标题）生成一张封面卡 → 否则条目封面图。
+  `title`/封面卡只对自托管视频有意义；B站/YouTube 有平台缩略图，不经过这套。
 
 ## 富文本用 markdown（推荐）
 博客正文 `post.content`、skill 的 `additionalContent`/`testSummary` 都能用 markdown 进出（服务端用官方转换器,前台渲染不变）。
