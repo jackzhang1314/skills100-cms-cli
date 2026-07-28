@@ -35,10 +35,11 @@ const API_KEY = process.env.SKILLS100_API_KEY || ''
 
 const COLLECTIONS = {
   channel: 'verticals', channels: 'verticals', vertical: 'verticals', verticals: 'verticals',
+  course: 'courses', courses: 'courses',
   media: 'media', pack: 'packs', packs: 'packs', post: 'posts', posts: 'posts',
   skill: 'skills', skills: 'skills', user: 'users', users: 'users',
 }
-const SLUGGED = new Set(['skills', 'verticals', 'posts', 'packs'])
+const SLUGGED = new Set(['skills', 'verticals', 'posts', 'packs', 'courses'])
 const GLOBALS = new Set(['header', 'footer', 'homepage', 'site-settings', 'blog-settings', 'directory-settings', 'guide-settings'])
 
 const authHeaders = (withBody) => {
@@ -259,7 +260,7 @@ const HELP = `skills100 内容管理 CLI
 
 用法: skills100 <资源> <动作> [目标] [选项]
 
-资源: skill | pack | channel | post | media | user | header | footer | homepage | site-settings | blog-settings | directory-settings | guide-settings
+资源: skill | pack | course | channel | post | media | user | header | footer | homepage | site-settings | blog-settings | directory-settings | guide-settings
 动作(集合): list | get <slug|id> | create | update <slug|id> | delete <slug|id>
 动作(global): get | update
 媒体上传: media upload <文件路径> [--alt "描述"]   # 图片/视频，传进媒体库拿 id

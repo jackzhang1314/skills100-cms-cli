@@ -39,6 +39,7 @@ skills100 <资源> <动作> [目标] [选项]
 | `/skills` 目录页 hero | `directory-settings` |
 | `/guide` 科普页文案 | `guide-settings`（`hero.*` / `sections.*` / `cta.*`） |
 | `/packs/<slug>` 套装页 | 对应 `pack` 的字段（`steps` 用 `--json-body`，见下方数组的坑） |
+| `/course/<slug>` 训练营页 | 对应 `course` 的字段（见下方「训练营」一节；数组 audience/edges/days 用 `--json-body`） |
 | skill 详情页 | 对应 `skill` 字段 |
 | 博客详情正文 | `post` 的 `content`（用 `set-body`） |
 
@@ -158,6 +159,20 @@ skills100 guide-settings update --set sections.installTitle="三步装上"
 skills100 post create --json-body @post.json
 skills100 post set-body english-slug --md-file draft.md   # 正文正式写这里
 ```
+
+## 训练营（course）—— 线下培训落地页
+一条 `course` = 一个 `/course/<slug>` 落地页，结构固定、内容全字段化。新开训练营就 `create` 一条。
+```bash
+skills100 course list
+skills100 course get geo-seo-ads --json
+skills100 course update <slug> --set lead="新的定位话术"        # 标量字段直接 --set
+skills100 course update <slug> --json-body '{"demoVideo":{"embedUrl":"https://www.bilibili.com/video/BVxxxx"}}'  # 挂课程介绍视频
+```
+- 标量字段（`--set`）：`name` `eyebrow` `lead` `ctaLabel` `ctaNote` `edgesTitle` `scheduleTitle` `enroll.title` `enroll.text` `order`
+- 数组（`--json-body` 整体替换）：`audience`(`[{text}]`) · `edges`(`[{title,body}]`) · `days`(`[{num,title,goal,morningLabel,morning,afternoonLabel,afternoon,aiSummary}]`)
+  - `days[].morning`/`afternoon` 是「每行一条」的多行文本（`\n` 分隔），前台按行渲染成列表
+- 视频：`demoVideo`（同 skill/pack，见下「演示视频」一节），显示在 hero 与课表之间
+- 创建必填：`name` `slug`（小写英文短横线）`lead`
 
 ## 上传图片 / 视频（media upload）
 CLI 唯一能把本地文件传进媒体库的命令。图片和视频都走它，存储由服务端决定（线上落 R2）。
